@@ -37,6 +37,16 @@ class ToolContext:
     citation_registry: TurnCitationRegistry = field(default_factory=TurnCitationRegistry)
 
 
+def _clean_optional_str(value: Any) -> str | None:
+    """Normalize empty or placeholder string tool arguments (e.g. '', 'null', 'none') to None."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text or text.lower() in {"null", "none", "n/a"}:
+        return None
+    return text
+
+
 def get_tool_schemas() -> list[dict[str, Any]]:
     """Return portable OpenAI-compatible Chat Completions function-calling tool schemas."""
     return [
@@ -47,23 +57,30 @@ def get_tool_schemas() -> list[dict[str, Any]]:
                 "description": (
                     "Verify and bind a customer to the active session using customer_id, "
                     "phone_number, or full_name together with date_of_birth (YYYY-MM-DD). "
+                    "Pass an empty string \"\" for any unused parameter. "
                     "Name-only lookups without DOB are rejected by policy."
                 ),
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "customer_id": {"type": "string", "description": "Customer ID, e.g. C1002"},
+                        "customer_id": {
+                            "type": "string",
+                            "description": "Customer ID (e.g. C1002), or empty string if not provided",
+                        },
                         "phone_number": {
                             "type": "string",
-                            "description": "Customer or line phone number, e.g. 555-123-1002 (never pass a date of birth here)",
+                            "description": "Customer or line telephone number (e.g. 555-123-1002), or empty string if not provided",
                         },
-                        "full_name": {"type": "string", "description": "Customer full name"},
+                        "full_name": {
+                            "type": "string",
+                            "description": "Customer full name, or empty string if not provided",
+                        },
                         "date_of_birth": {
                             "type": "string",
-                            "description": "Date of birth in YYYY-MM-DD format (required with full_name)",
+                            "description": "Customer date of birth in YYYY-MM-DD format (required with full_name), or empty string if not provided",
                         },
                     },
-                    "required": [],
+                    "required": ["customer_id", "phone_number", "full_name", "date_of_birth"],
                 },
             },
         },
@@ -284,10 +301,10 @@ class ToolRegistry:
 
         if name == "lookup_customer":
             ok, data, err, msg = self.account_service.lookup_customer(
-                customer_id=args.get("customer_id"),
-                phone_number=args.get("phone_number"),
-                full_name=args.get("full_name"),
-                date_of_birth=args.get("date_of_birth"),
+                customer_id=_clean_optional_str(args.get("customer_id")),
+                phone_number=_clean_optional_str(args.get("phone_number")),
+                full_name=_clean_optional_str(args.get("full_name")),
+                date_of_birth=_clean_optional_str(args.get("date_of_birth")),
             )
             if ok:
                 resolved_cid = data["customer"]["customer_id"]

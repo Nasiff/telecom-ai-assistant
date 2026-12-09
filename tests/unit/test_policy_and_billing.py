@@ -555,6 +555,61 @@ def test_policy_guard_catches_dob_passed_in_phone_number() -> None:
     assert "date_of_birth" in (dec.message or "")
 
 
+def test_lookup_customer_schema_requires_all_slots_and_normalizes_empty_placeholders(db: Database) -> None:
+    import json
+
+    from src.agent.tools import ToolContext, ToolRegistry, get_tool_schemas
+    from src.retrieval.index import BM25Retriever
+
+    schema = next(t for t in get_tool_schemas() if t["function"]["name"] == "lookup_customer")
+    params = schema["function"]["parameters"]
+    assert set(params["required"]) == {"customer_id", "phone_number", "full_name", "date_of_birth"}
+    assert "date of birth" not in params["properties"]["phone_number"]["description"].lower()
+
+    billing, _, _, bill_repo, workflow_repo, _ = _make_billing_stack(db)
+    account_svc = AccountService(CustomerRepository(db), LineRepository(db), bill_repo, workflow_repo)
+    registry = ToolRegistry(
+        account_service=account_svc,
+        billing_service=billing,
+        retriever=BM25Retriever([]),
+    )
+
+    # Empty strings and placeholder tokens ('null', 'none', 'N/A') normalize cleanly for name + DOB
+    ctx1 = ToolContext(session_id="s1", turn_id="t1", trace_id="tr1")
+    res_dob = registry.execute(
+        "lookup_customer",
+        json.dumps(
+            {
+                "customer_id": "",
+                "phone_number": "null",
+                "full_name": "Sarah Johnson",
+                "date_of_birth": "1990-11-22",
+            }
+        ),
+        ctx1,
+    )
+    assert res_dob.ok is True
+    assert ctx1.customer_id == "C1002"
+
+    # Name-only with empty/placeholder DOB is still rejected by policy
+    ctx2 = ToolContext(session_id="s2", turn_id="t2", trace_id="tr2")
+    res_name_only = registry.execute(
+        "lookup_customer",
+        json.dumps(
+            {
+                "customer_id": "",
+                "phone_number": "",
+                "full_name": "Sarah Johnson",
+                "date_of_birth": "N/A",
+            }
+        ),
+        ctx2,
+    )
+    assert res_name_only.ok is False
+    assert res_name_only.error_code == "POLICY_VIOLATION"
+    assert ctx2.customer_id is None
+
+
 def test_settings_reference_date_today_and_prompt_injection(db: Database) -> None:
     from src.agent.prompts import build_system_prompt
     from src.config import Settings
