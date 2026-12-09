@@ -29,6 +29,9 @@ class SendMessageResponse(BaseModel):
     tool_trace: list[ToolTraceEntry] = Field(default_factory=list)
     trace_id: str
     usage: TokenUsage | None = None
+    steps_used: int = 0
+    grounding_valid: bool = True
+    grounding_correction_attempted: bool = False
     degraded: bool = False
     reconciled_payments: list[dict[str, Any]] = Field(default_factory=list)
     escalation_id: str | None = None

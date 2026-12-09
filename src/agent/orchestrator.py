@@ -88,6 +88,9 @@ class TurnResult(BaseModel):
     workflow_state: dict[str, Any] | None = None
     tool_trace: list[ToolTraceEntry] = Field(default_factory=list)
     usage: TokenUsage | None = None
+    steps_used: int = 0
+    grounding_valid: bool = True
+    grounding_correction_attempted: bool = False
     degraded: bool = False
     reconciled_payments: list[dict[str, Any]] = Field(default_factory=list)
     escalation_id: str | None = None
@@ -661,6 +664,9 @@ class AgentOrchestrator:
             workflow_state=workflow_state_dict,
             tool_trace=tool_trace,
             usage=usage_accum if saw_usage else None,
+            steps_used=state["step"],
+            grounding_valid=state["grounding_valid"],
+            grounding_correction_attempted=state["grounding_correction_attempted"],
             degraded=degraded,
             reconciled_payments=reconciled_payments,
             escalation_id=escalation_id,
