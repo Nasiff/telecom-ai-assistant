@@ -1,0 +1,14 @@
+.git/
+.venv/
+venv/
+.env
+.pytest_cache/
+__pycache__/
+*.py[cod]
+*.db
+*.db-wal
+*.db-shm
+*.egg-info/
+.DS_Store
+evals/
+tests/

@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+*.db
+*.db-wal
+*.db-shm
+.env
+.DS_Store
+dist/
+build/
+*.egg-info/
+
+# Local notes & original assignment copies (canonical corpus lives under data/)
+/TODO.md
+/requirements.md
+/Network_Solutions_AI_Assignment_4780.pdf
+/db.toml
+/tech_support_manual.md
+/telecom_policy.md
